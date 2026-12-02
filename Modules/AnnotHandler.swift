@@ -339,6 +339,18 @@ class IconAnnotHandler: GraphicAnnotHandler {
 
 final class StampHandler: IconAnnotHandler {
     init() { super.init(id: "annot.stamp", displayName: "图章", annotType: GraphicAnnotType.stamp.rawValue) }
+
+    /// 按选中预设写入图章内容并重渲染。
+    func applyStamp(_ preset: StampPreset, on page: ArkoPage, at index: Int) {
+        let dynamic = preset.isDynamic ? StampPreset.dynamicText() : ""
+        page.setStampContent(preset.text,
+                             icon: preset.icon,
+                             shape: Int32(preset.shape),
+                             filled: Int32(preset.filled),
+                             color: preset.sdkColor,
+                             dynamic: dynamic,
+                             atIndex: index)
+    }
 }
 final class AttachmentHandler: IconAnnotHandler {
     init() { super.init(id: "annot.attachment", displayName: "附件", annotType: GraphicAnnotType.fileAttachment.rawValue) }

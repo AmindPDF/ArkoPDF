@@ -711,6 +711,27 @@
     annot->SetFreeTextContent_UTF8([content UTF8String], font, fontSize, color);
 }
 
+- (void)setStampContent:(NSString *)text
+                   icon:(NSString *)icon
+                  shape:(int)shape
+                 filled:(int)filled
+                  color:(unsigned int)color
+                dynamic:(nullable NSString *)dynamic
+                atIndex:(NSInteger)index {
+    IPDF_AnnotList *annots = [self sdkAnnotList];
+    if (!annots || index < 0 || index >= annots->Count()) {
+        return;
+    }
+    IPDF_Annot *annot = annots->GetAnnot((int)index);
+    if (!annot) {
+        return;
+    }
+    annot->SetStampContent_UTF8([text UTF8String],
+                                [icon UTF8String],
+                                shape, filled, color,
+                                (dynamic ? [dynamic UTF8String] : ""));
+}
+
 - (unsigned long long)annotHandlerAtIndex:(NSInteger)index {
     IPDF_AnnotList *annots = [self sdkAnnotList];
     if (!annots || index < 0 || index >= annots->Count()) {

@@ -95,8 +95,14 @@ final class RectAnnotTool: EditorTool {
     }
 
     func mouseDown(_ event: ToolMouseEvent, context: ToolContext) {
-        let isIcon = handler is IconAnnotHandler
-        let size = isIcon ? CGSize(width: 24, height: 24) : CGSize(width: 120, height: 24)
+        let size: CGSize
+        if handler is StampHandler {
+            size = CGSize(width: 140, height: 40)   // 图章：带文字，需要更大
+        } else if handler is IconAnnotHandler {
+            size = CGSize(width: 24, height: 24)    // 附件/音视频：图标
+        } else {
+            size = CGSize(width: 120, height: 24)   // FreeText
+        }
         let rect = CGRect(x: event.point.x, y: event.point.y, width: size.width, height: size.height)
         context.addGraphicRectAnnot(handler, rect: rect, target: nil, pageIndex: event.pageIndex)
     }

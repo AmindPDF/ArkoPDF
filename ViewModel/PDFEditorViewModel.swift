@@ -141,6 +141,8 @@ final class PDFEditorViewModel: NSObject, ObservableObject, ToolContext, EditCon
     @Published var isCompressPresented = false
     /// FreeText 文字输入（放置文本框后弹出）。
     @Published var freeTextInputDraft: FreeTextInputDraft?
+    /// 当前选中的图章预设（图章工具放置时写入内容）。
+    @Published var selectedStamp: StampPreset? = StampPreset.english.first
 
     /// 保存进度状态（SaveProgressOverlay 用）。
     @Published var isSaving = false
@@ -427,6 +429,12 @@ final class PDFEditorViewModel: NSObject, ObservableObject, ToolContext, EditCon
         guard let page = document?.page(at: pageIndex) else { return }
         handler.apply(rect: rect, target: target, on: page, color: markupColor.sdkColor, opacity: markupOpacity)
         let annotIndex = page.annotCount - 1
+
+        // 图章：按选中预设写入内容并重渲染。
+        if let stampHandler = handler as? StampHandler, let preset = selectedStamp {
+            stampHandler.applyStamp(preset, on: page, at: annotIndex)
+        }
+
         let annotHandler = page.annotHandler(at: annotIndex)
 
         undoManager.register(UndoItem(
@@ -557,6 +565,17 @@ final class PDFEditorViewModel: NSObject, ObservableObject, ToolContext, EditCon
         linkDraft = nil
         pendingLink = nil
         tool.activated(context: self)
+    }
+
+    /// 选中一个图章预设（并切到图章工具）。
+    func selectStamp(_ preset: StampPreset) {
+        selectedStamp = preset
+        if activeModuleKind != .annotate {
+            selectModule(.annotate)
+        }
+        if let stampTool = modules[.annotate]?.tools.first(where: { $0.id == "tool.annot.stamp" }) {
+            selectTool(stampTool)
+        }
     }
 
     // MARK: - 页面组织（PPO）

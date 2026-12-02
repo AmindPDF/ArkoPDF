@@ -124,6 +124,16 @@ NS_ASSUME_NONNULL_BEGIN
                    atIndex:(NSInteger)index
     NS_SWIFT_NAME(setFreeTextContent(_:fontHandle:fontSize:color:atIndex:));
 
+// 图章内容（重渲染外观）：shape 0=胶囊 1=圆角矩形；filled 0=描边 1=实心；icon "check"/"cross"/""；dynamic 空=无动态行。
+- (void)setStampContent:(NSString *)text
+                   icon:(NSString *)icon
+                  shape:(int)shape
+                 filled:(int)filled
+                  color:(unsigned int)color
+                dynamic:(nullable NSString *)dynamic
+                atIndex:(NSInteger)index
+    NS_SWIFT_NAME(setStampContent(_:icon:shape:filled:color:dynamic:atIndex:));
+
 // 标注句柄（撤销/重做用：void* 以 64 位整数传递，删除后可 AddAnnotByHandler 重插入）
 - (unsigned long long)annotHandlerAtIndex:(NSInteger)index;
 - (void)removeAnnotByHandler:(unsigned long long)handler;

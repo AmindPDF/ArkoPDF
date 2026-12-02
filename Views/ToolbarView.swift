@@ -23,6 +23,12 @@ struct ToolbarView: View {
             // 当前模块的工具
             ToolPicker()
 
+            // 图章选择（图章工具激活时显示）
+            if vm.activeToolID == "tool.annot.stamp" {
+                Divider().frame(height: 20)
+                StampPickerButton()
+            }
+
             // 标注颜色（仅标注模块显示）
             if vm.activeModuleKind == .annotate {
                 Divider().frame(height: 20)
