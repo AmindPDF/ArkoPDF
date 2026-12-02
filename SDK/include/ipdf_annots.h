@@ -77,6 +77,8 @@ class IPDF_PathData;
 #define ANNOT_TYPE_APK					29
 /** Redaction annotation (密文标记) */
 #define ANNOT_TYPE_REDACT				30
+/** RichMedia annotation（音视频；Adobe 扩展，PDF 2.0 收编） */
+#define ANNOT_TYPE_RICHMEDIA			31
 /*@}*/
 
 
@@ -421,6 +423,12 @@ public:
 	 * @return The annotation rectangle.
 	 */
 	virtual PDSDK_FloatRect GetRect() = 0;
+
+	/** Whether this Widget annotation is an AcroForm signature field. */
+	virtual bool IsSignatureWidget() { return false; }
+
+	/** Full field name for a Widget (e.g. "Signature_0"); empty otherwise. */
+	virtual const wchar_t* GetFieldName() { return L""; }
 
 	/** Set annotation rectangle.
 	 *
@@ -775,6 +783,18 @@ public:
 	virtual int GetMeasureType() = 0;
 
 	/**
+	 * @brief 距离测量的**尺寸线**位置：引出线长度 ll 与延长量 lle（写入 /LL、/LLE）。
+	 *
+	 * ll 的符号决定尺寸线落在测量线的哪一侧：
+	 *   >=0 → 沿 (线段方向 +90°) 旋转；<0 → 沿 -90°（即"下方"）。
+	 * |ll| 是测量线到尺寸线的距离（pt）；lle 是引出线越过尺寸线的延长量。
+	 * 只对 Line 标注有意义；写入后**立即重生成外观**（不重生成的话新位置要等
+	 * 下一次 SetPoints/重开文件才生效）。
+	 */
+	virtual void SetLeaderLine(float ll, float lle) = 0;
+	virtual void GetLeaderLine(float& ll, float& lle) = 0;
+
+	/**
 	 * @brief FreeText 变体：0=Textbox 1=Typewriter 2=Callout。存储到 /IT。
 	 */
 	virtual void SetFreeTextType(int type) = 0;
@@ -791,6 +811,17 @@ public:
 	 * 内部从标注 Rect 推算文字左上角；font 为文档默认字体，font_size 为字号（pt）。
 	 */
 	virtual void SetFreeTextContent_UTF8(const char* content, IPDF_Font* font, float font_size, unsigned int color) = 0;
+
+	/**
+	 * @brief 设置图章内容并重渲染外观。
+	 * @param text      主文字（UTF-8）。英文用 Helvetica，中文用内嵌 CJK 字体（宋体）。
+	 * @param icon      图标："check"=对勾 / "cross"=叉 / ""=无（矢量绘制，不依赖字体）。
+	 * @param shape     形状：0=胶囊(capsule) 1=圆角矩形(rounded rect)。
+	 * @param filled    填充：0=描边 1=实心。
+	 * @param color     图章颜色（BGR，COLOR_MAKERGB）。
+	 * @param dynamic   动态行（用户名·时间，UTF-8），空串则不显示。
+	 */
+	virtual void SetStampContent_UTF8(const char* text, const char* icon, int shape, int filled, unsigned int color, const char* dynamic) = 0;
 
 	/**
 	 * @brief Get parent annotation.
@@ -1016,6 +1047,16 @@ public:
 	 * @return		1 for in editable area, 0 for not in .
 	 */
 	virtual int IsPointInEditArea(float x, float y) = 0;
+	/**
+	 * @brief Get the editable text area (FreeText). Others = annot rect.
+	 * @param[out] rect   Receives the text area in page(user) space.
+	 * @return 1 for success.
+	 */
+	virtual int GetTextRect(PDSDK_FloatRect* rect) { if (!rect) return 0; *rect = GetRect(); return 1; }
+	/**
+	 * @brief Set the editable text area (FreeText). 框随文字区推导，见 SDK 实现。
+	 */
+	virtual void SetTextRect(const PDSDK_FloatRect* rect) { }
 
 	/**
 	 * @brief Set the key-value formatted private data to annotation.
@@ -1078,4 +1119,92 @@ public:
 	virtual unsigned long GetAPKPointData(const unsigned char* apk_data, unsigned long len_data) = 0;
 
 	virtual void GetBounderyPoints(PDSDK_FloatPoint& pt1, PDSDK_FloatPoint& pt2) = 0;
+
+	/**
+	 * @brief FreeText 状态快照（Undo/Redo 用）：段落 + /Rect + /RD + /CL。
+	 *  默认不支持；只有 FreeText 覆盖。返回的不透明句柄用
+	 *  PDSDK_ReleaseFreeTextState() 释放（不能依赖 annot 实例，标注可能已被删）。
+	 */
+	virtual void* SaveFreeTextState() { return 0; }
+	virtual void RestoreFreeTextState(void* pState) {}
 };
+#ifdef _WIN32
+extern "C" PDSDKEXPORT void PDSDK_ReleaseFreeTextState(void* pState);
+#else
+extern "C" void PDSDK_ReleaseFreeTextState(void* pState);
+#endif
+
+/**
+ * @brief 创建 RichMedia 音视频标注，并把媒体文件嵌入 PDF。
+ *
+ * 写入结构：/Subtype /RichMedia + /RichMediaContent(/Assets + /Configurations)
+ * + /RichMediaSettings(/Activation /XA) + Filespec(/EF 嵌入流)。
+ *
+ * @param[in] pAnnotList	目标页的标注列表（IPDF_Page::GetAnnotList()）
+ * @param[in] rect			标注矩形（PDF 坐标）
+ * @param[in] file_path		媒体文件路径（MP4/MOV/M4A/MP3）
+ * @param[in] mime_type		MIME，如 "video/mp4" / "audio/mp4"
+ * @param[in] is_audio		非 0 表示音频（/Subtype /Sound）
+ * @return 新建标注；失败返回 NULL
+ */
+#ifdef _WIN32
+extern "C" PDSDKEXPORT IPDF_Annot* PDSDK_AddRichMediaAnnot(
+	IPDF_AnnotList* pAnnotList, const PDSDK_FloatRect* rect,
+	const wchar_t* file_path, const char* mime_type, int is_audio);
+#else
+extern "C" IPDF_Annot* PDSDK_AddRichMediaAnnot(
+	IPDF_AnnotList* pAnnotList, const PDSDK_FloatRect* rect,
+	const wchar_t* file_path, const char* mime_type, int is_audio);
+#endif
+
+/**
+ * @brief 设置 RichMedia 标注的海报 /AP（铺满标注 /Rect）。
+ *
+ * 调用后 /AP /N 换成该位图的 Form XObject，未激活播放的阅读器（含 Acrobat
+ * 未信任文档时的安全提示状态）看到的就是它。不调用则用 Film 图标占位。
+ *
+ * @param[in] pAnnot	RichMedia 标注（PDSDK_AddRichMediaAnnot 的返回值或读回的实例）
+ * @param[in] bitmap	海报位图（客户端自己解码首帧；不拥有所有权）
+ * @return 1 成功，0 失败
+ */
+#ifdef _WIN32
+extern "C" PDSDKEXPORT int PDSDK_SetRichMediaPoster(
+	IPDF_Annot* pAnnot, const IPDF_DIBitmap* bitmap);
+#else
+extern "C" int PDSDK_SetRichMediaPoster(
+	IPDF_Annot* pAnnot, const IPDF_DIBitmap* bitmap);
+#endif
+
+/**
+ * @brief 读取 RichMedia 标注内嵌的媒体字节。
+ *
+ * @param[in]  annot_handler	标注句柄（IPDF_Annot::GetAnnotHandler()）
+ * @param[out] buffer			输出缓冲；传 NULL 只查询长度
+ * @param[in]  length			缓冲长度
+ * @return 媒体总字节数；失败返回 -1
+ */
+#ifdef _WIN32
+extern "C" PDSDKEXPORT long long PDSDK_GetRichMediaData(
+	ANNNOT_HANDLER annot_handler, unsigned char* buffer, long long length);
+#else
+extern "C" long long PDSDK_GetRichMediaData(
+	ANNNOT_HANDLER annot_handler, unsigned char* buffer, long long length);
+#endif
+
+/**
+ * @brief 读取 RichMedia 标注的类型信息（播放器决定按音频还是视频处理）。
+ *
+ * @param[in]  annot_handler	标注句柄（IPDF_Annot::GetAnnotHandler()）
+ * @param[out] is_audio			1 = 音频（/Sound 实例），0 = 视频；可为 NULL
+ * @param[out] ext				内嵌文件名的小写扩展名（不含点，如 "mp4"）；
+ *								取不到时为空串；可为 NULL
+ * @param[in]  ext_capacity		ext 缓冲长度（建议 >= 16）
+ * @return 1 = 是 RichMedia 标注；0 = 不是或结构缺失
+ */
+#ifdef _WIN32
+extern "C" PDSDKEXPORT int PDSDK_GetRichMediaInfo(
+	ANNNOT_HANDLER annot_handler, int* is_audio, char* ext, int ext_capacity);
+#else
+extern "C" int PDSDK_GetRichMediaInfo(
+	ANNNOT_HANDLER annot_handler, int* is_audio, char* ext, int ext_capacity);
+#endif

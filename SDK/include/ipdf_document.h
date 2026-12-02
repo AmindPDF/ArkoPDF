@@ -4,6 +4,7 @@
 #define _FX_LINUX_DESKTOP_		4
 #define _FX_MACOSX_				7
 #define _FX_ANDROID_			12
+#define _FX_IOS_				13
 #define _FXM_PLATFORM_WINDOWS_		1
 #define _FXM_PLATFORM_LINUX_		2
 #define _FXM_PLATFORM_APPLE_		3
@@ -122,7 +123,9 @@ typedef struct _PDSDK_SignatureInfo {
 	wchar_t reason[256];
 	wchar_t location[256];
 	wchar_t sub_filter[64];
-	int is_valid;   // 0=未验证 1=有效 -1=无效
+	wchar_t field_name[128];
+	int page_index;	// 0-based; -1 when the field has no page
+	int is_valid;   // 0=not verified, 1=valid, -1=invalid
 } PDSDK_SignatureInfo;
 
 /**
@@ -498,4 +501,24 @@ public:
 	 *	@return 1 for success, 0 for failur.
 	 */
 	virtual int RemoveSecurity() = 0;
+
+	/**
+	 * @brief Attach a signed license token to this creator.
+	 *
+	 * The blob is opaque to the caller; the SDK verifies it internally when
+	 * the document is written. Without a valid token the output reports an
+	 * evaluation watermark (fail-closed). Appended at the end of the vtable
+	 * on purpose: existing callers keep their offsets and simply do not call
+	 * it, which means "no token".
+	 *
+	 * @param[in] blob	Signed token bytes.
+	 * @param[in] len	Token length in bytes.
+	 * @return 1 if the token was stored, 0 otherwise.
+	 */
+	virtual int SetLicense(const unsigned char* blob, unsigned int len)
+	{
+		(void)blob;
+		(void)len;
+		return 0;
+	}
 };

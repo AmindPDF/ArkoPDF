@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "ipdf_base.h"
 class IPDF_Page;
 

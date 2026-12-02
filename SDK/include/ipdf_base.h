@@ -51,6 +51,13 @@ class IPDF_PhotoBookCreator;
 
 /*@}*/
 
+// 非 Windows（Android / Linux）没有 __declspec —— 导出宏留空即可。
+// `ipdf_formfill.h`、`ipdf_optimizer.h` 都是这么写的，这里原先漏了，
+// 导致 `pdfannots.cpp` 里 `PDSDK_AddRichMediaAnnot` 在非 Windows 上编不过。
+#ifndef _WIN32
+#define PDSDKEXPORT
+#endif
+
 #ifdef _WIN32
 #define PDSDKEXPORT __declspec(dllexport)
 /**
@@ -395,7 +402,7 @@ extern "C" IPDF_Signer* PDSDK_CreateSigner();
 //extern "C"  IPDF_FapiaoRecgnizer* PDSDK_CreateFapiaoRecg();
 extern  "C"  IPDF_PhotoBookCreator* PDSDK_CreatePhotoBookCreator();
 
-// 页面句柄克隆/拷贝（撤销删除页用，跨平台）
+// 页面管理：复制/删除页用，跨平台
 extern "C" PDF_PageHandler PDSDK_ClonePageHandler(PDF_PageHandler page_handler);
 extern "C" void PDSDK_DestroyPageHandlerClone(PDF_PageHandler page_handler);
 extern "C" void PDSDK_CopyPageHandler(PDF_PageHandler dest_page_handler, PDF_PageHandler src);

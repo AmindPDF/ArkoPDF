@@ -299,5 +299,14 @@ public:
 
 
 	/** Get the placed signature at the point (x, y). */
+
+	/**
+	 * @brief Add an invisible text object (PDF text render mode 3).
+	 *
+	 * Used for OCR text layers: text stays searchable/selectable but is not painted.
+	 * Declared at the end of the interface so existing vtable slots do not move.
+	 */
+	virtual IPDF_PageObject* AddInvisibleText(const wchar_t* text, float xPos, float yPos,
+	                                          IPDF_Font* font, float font_size) = 0;
 	virtual IPDF_PageObject* GetPlaceSignature(float x, float y) = 0;
 };

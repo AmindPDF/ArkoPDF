@@ -213,6 +213,16 @@ public:
 	 */
 
 	virtual void SetFontSize(float font_size) = 0;
+	/**
+	 * @brief Set the text rendering mode (PDF "Tr" operator).
+	 *
+	 * 0 = normal (filled), 3 = invisible: the glyphs are not painted but the
+	 * text stays in the content stream, so it remains searchable/selectable.
+	 *
+	 * @param[in] mode	The text rendering mode.
+	 */
+	virtual void SetTextMode(int mode) = 0;
+
 };
 
 /** @brief PDF image object interface. */
